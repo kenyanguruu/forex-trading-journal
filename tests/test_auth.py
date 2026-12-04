@@ -1,6 +1,8 @@
 import pytest
+from datetime import datetime, timedelta, timezone
 
-from models import User, db
+from models import User, OTPCode, db
+from otp_service import verify_otp, MAX_OTP_ATTEMPTS
 
 
 @pytest.fixture
@@ -441,3 +443,125 @@ def test_google_rejects_unverified_google_email(client, monkeypatch):
         user = User.query.filter_by(email="google@example.com").first()
 
         assert user is None
+
+
+def create_test_otp():
+    """Create a valid OTP record for testing."""
+    record = OTPCode(
+        email="samuel@example.com",
+        purpose="login",
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+    )
+
+    record.set_code("123456")
+
+    db.session.add(record)
+    db.session.commit()
+
+    return record.id
+
+
+def test_failed_otp_attempts_are_saved(client):
+    with client.application.app_context():
+        record_id = create_test_otp()
+
+        for attempt in range(1, MAX_OTP_ATTEMPTS + 1):
+            assert (
+                verify_otp(
+                    "samuel@example.com",
+                    "999999",
+                    "login",
+                )
+                is False
+            )
+
+            # Simulate a new request/session.
+            db.session.remove()
+
+            record = db.session.get(OTPCode, record_id)
+
+            assert record.attempts == attempt
+
+        assert record.is_used is True
+
+
+def test_otp_is_blocked_after_five_failed_attempts(client):
+    with client.application.app_context():
+        record_id = create_test_otp()
+
+        for _ in range(MAX_OTP_ATTEMPTS):
+            verify_otp(
+                "samuel@example.com",
+                "999999",
+                "login",
+            )
+
+        # Even the correct code must now be rejected.
+        assert (
+            verify_otp(
+                "samuel@example.com",
+                "123456",
+                "login",
+            )
+            is False
+        )
+
+        record = db.session.get(OTPCode, record_id)
+
+        assert record.attempts == MAX_OTP_ATTEMPTS
+        assert record.is_used is True
+
+
+def test_correct_otp_is_accepted_once(client):
+    with client.application.app_context():
+        record_id = create_test_otp()
+
+        assert (
+            verify_otp(
+                "samuel@example.com",
+                "123456",
+                "login",
+            )
+            is True
+        )
+
+        record = db.session.get(OTPCode, record_id)
+
+        assert record.is_used is True
+
+        # The same code cannot be reused.
+        assert (
+            verify_otp(
+                "samuel@example.com",
+                "123456",
+                "login",
+            )
+            is False
+        )
+
+
+def test_expired_otp_is_rejected(client):
+    with client.application.app_context():
+        record = OTPCode(
+            email="samuel@example.com",
+            purpose="login",
+            expires_at=datetime.now(timezone.utc) - timedelta(minutes=1),
+        )
+
+        record.set_code("123456")
+
+        db.session.add(record)
+        db.session.commit()
+
+        assert (
+            verify_otp(
+                "samuel@example.com",
+                "123456",
+                "login",
+            )
+            is False
+        )
+
+        db.session.refresh(record)
+
+        assert record.is_used is True
