@@ -1950,13 +1950,112 @@ def dashboard():
 
     equity_labels = []
     equity_values = []
+
     running_profit = 0
+    equity_peak = 0
+    equity_peak_date = None
+
+    max_drawdown = 0
+    max_drawdown_peak = 0
+    max_drawdown_trough = 0
+
+    max_drawdown_peak_date = None
+    max_drawdown_trough_date = None
+    max_drawdown_recovery_date = None
+
+    # Daily and weekly profitability
+    daily_profit = {}
+    weekly_profit = {}
 
     for trade_datetime, trade in dated_trades:
-        running_profit += get_number(trade.get("Profit/Loss"))
 
-        equity_labels.append(trade_datetime.strftime("%d %b %Y %H:%M"))
+        profit = get_number(trade.get("Profit/Loss"))
+        running_profit += profit
+
+        trade_datetime_label = trade_datetime.strftime("%d %b %Y %H:%M")
+
+        equity_labels.append(trade_datetime_label)
         equity_values.append(round(running_profit, 2))
+
+        # Update equity peak
+        if running_profit > equity_peak:
+            equity_peak = running_profit
+            equity_peak_date = trade_datetime_label
+
+        # Calculate current drawdown
+        current_drawdown = equity_peak - running_profit
+
+        # Update maximum drawdown
+        if current_drawdown > max_drawdown:
+            max_drawdown = current_drawdown
+
+            max_drawdown_peak = equity_peak
+            max_drawdown_trough = running_profit
+
+            max_drawdown_peak_date = equity_peak_date
+            max_drawdown_trough_date = trade_datetime_label
+
+            # A new maximum drawdown needs its own recovery
+            max_drawdown_recovery_date = None
+
+        # Detect recovery, including an exact return to the peak
+        if (
+            max_drawdown > 0
+            and max_drawdown_recovery_date is None
+            and running_profit >= max_drawdown_peak
+        ):
+            max_drawdown_recovery_date = trade_datetime_label
+
+        # Daily profitability
+        trade_day = trade_datetime.date()
+
+        daily_profit[trade_day] = daily_profit.get(trade_day, 0) + profit
+
+        # Weekly profitability (ISO calendar week)
+        year, week, _ = trade_datetime.isocalendar()
+        week_key = (year, week)
+
+        weekly_profit[week_key] = weekly_profit.get(week_key, 0) + profit
+
+    # Current drawdown
+    current_drawdown = equity_peak - running_profit
+
+    # Drawdown recovery status
+    drawdown_recovered = max_drawdown == 0 or max_drawdown_recovery_date is not None
+
+    # Daily consistency
+    total_trading_days = len(daily_profit)
+
+    profitable_days = sum(1 for profit in daily_profit.values() if profit > 0)
+
+    profitable_days_percentage = (
+        profitable_days / total_trading_days * 100 if total_trading_days else 0
+    )
+
+    # Weekly consistency
+    total_trading_weeks = len(weekly_profit)
+
+    profitable_weeks = sum(1 for profit in weekly_profit.values() if profit > 0)
+
+    profitable_weeks_percentage = (
+        profitable_weeks / total_trading_weeks * 100 if total_trading_weeks else 0
+    )
+
+    # Consistency score: equal weighting of daily and weekly profitability
+    consistency_score = (profitable_days_percentage + profitable_weeks_percentage) / 2
+
+    # Round analytics values
+    max_drawdown = round(max_drawdown, 2)
+    current_drawdown = round(current_drawdown, 2)
+
+    max_drawdown_peak = round(max_drawdown_peak, 2)
+    max_drawdown_trough = round(max_drawdown_trough, 2)
+
+    profitable_days_percentage = round(profitable_days_percentage, 2)
+
+    profitable_weeks_percentage = round(profitable_weeks_percentage, 2)
+
+    consistency_score = round(consistency_score, 2)
 
     # Win/loss distribution
     result_labels = ["Wins", "Losses", "Breakeven"]
@@ -1991,6 +2090,21 @@ def dashboard():
         result_values=result_values,
         monthly_labels=monthly_labels,
         monthly_values=monthly_values,
+        max_drawdown=max_drawdown,
+        current_drawdown=current_drawdown,
+        max_drawdown_peak=max_drawdown_peak,
+        max_drawdown_trough=max_drawdown_trough,
+        max_drawdown_peak_date=max_drawdown_peak_date,
+        max_drawdown_trough_date=max_drawdown_trough_date,
+        max_drawdown_recovery_date=max_drawdown_recovery_date,
+        drawdown_recovered=drawdown_recovered,
+        total_trading_days=total_trading_days,
+        profitable_days=profitable_days,
+        profitable_days_percentage=profitable_days_percentage,
+        total_trading_weeks=total_trading_weeks,
+        profitable_weeks=profitable_weeks,
+        profitable_weeks_percentage=profitable_weeks_percentage,
+        consistency_score=consistency_score,
     )
 
 

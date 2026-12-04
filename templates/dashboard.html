@@ -228,6 +228,8 @@ Dashboard | Forex Trading Journal
                         <td class="negative">{{ month.losses }}</td>
                         <td>{{ month.breakeven }}</td>
                         <td>{{ "%.2f"|format(month.win_rate) }}%</td>
+                        <td class="{{ 'positive' if month.net_profit >= 0 else 'negative' }}">
+                            ${{ "%.2f"|format(month.net_profit) }}
                         </td>
                     </tr>
                     {% endfor %}
@@ -271,6 +273,116 @@ Dashboard | Forex Trading Journal
     </div>
 
     {% endif %}
+
+
+    <!-- DRAWDOWN ANALYSIS -->
+    <h3 class="dashboard-heading">📉 Drawdown Analysis</h3>
+
+    <div class="dashboard-grid financial-grid">
+
+        <div class="dashboard-card">
+            <span>📉 Maximum Drawdown</span>
+            <strong class="negative">
+                ${{ "{:,.2f}".format(max_drawdown) }}
+            </strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>📊 Current Drawdown</span>
+            <strong class="{{ 'negative' if current_drawdown > 0 else 'positive' }}">
+                ${{ "{:,.2f}".format(current_drawdown) }}
+            </strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>🏔️ Equity Peak</span>
+            <strong class="positive">
+                ${{ "{:,.2f}".format(max_drawdown_peak) }}
+            </strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>🔻 Drawdown Trough</span>
+            <strong class="negative">
+                ${{ "{:,.2f}".format(max_drawdown_trough) }}
+            </strong>
+        </div>
+
+    </div>
+
+    <div class="pair-performance">
+        <div class="table-container">
+            <table class="trades-table">
+                <thead>
+                    <tr>
+                        <th>Drawdown Information</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td>Peak Date</td>
+                        <td>{{ max_drawdown_peak_date or "Not available" }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Trough Date</td>
+                        <td>{{ max_drawdown_trough_date or "Not available" }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Recovery Date</td>
+                        <td>{{ max_drawdown_recovery_date or "Not recovered" }}</td>
+                    </tr>
+
+                    <tr>
+                        <td>Recovery Status</td>
+                        <td class="{{ 'positive' if drawdown_recovered else 'negative' }}">
+                            {{ "Recovered" if drawdown_recovered else "In Drawdown" }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TRADING CONSISTENCY -->
+    <h3 class="dashboard-heading">🎯 Trading Consistency</h3>
+
+    <div class="dashboard-grid">
+
+        <div class="dashboard-card">
+            <span>🏆 Consistency Score</span>
+            <strong>{{ "%.2f"|format(consistency_score) }}%</strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>📅 Profitable Days</span>
+            <strong class="positive">
+                {{ profitable_days }} / {{ total_trading_days }}
+            </strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>📈 Profitable Days Rate</span>
+            <strong>{{ "%.2f"|format(profitable_days_percentage) }}%</strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>📆 Profitable Weeks</span>
+            <strong class="positive">
+                {{ profitable_weeks }} / {{ total_trading_weeks }}
+            </strong>
+        </div>
+
+        <div class="dashboard-card">
+            <span>📊 Profitable Weeks Rate</span>
+            <strong>{{ "%.2f"|format(profitable_weeks_percentage) }}%</strong>
+        </div>
+
+    </div>
+
 
     <!-- VISUAL PERFORMANCE ANALYSIS -->
     <h3 class="dashboard-heading">📊 Visual Performance Analysis</h3>
