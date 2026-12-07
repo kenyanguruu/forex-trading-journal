@@ -151,7 +151,21 @@ google = oauth.register(
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+
+    try:
+        database_id = user_id.split(":", 1)[0]
+        user = db.session.get(User, int(database_id))
+
+    except (AttributeError, ValueError):
+        return None
+
+    if user is None:
+        return None
+
+    if not secrets.compare_digest(user.get_id(), user_id):
+        return None
+
+    return user
 
 
 # CREATE DATABASE TABLES

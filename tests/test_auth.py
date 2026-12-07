@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from models import User, OTPCode, db
 from otp_service import verify_otp, MAX_OTP_ATTEMPTS
+from flask import g
 
 
 @pytest.fixture
@@ -565,3 +566,214 @@ def test_expired_otp_is_rejected(client):
         db.session.refresh(record)
 
         assert record.is_used is True
+
+
+def test_forgot_password_uses_generic_response_for_unknown_email(client):
+    response = client.post(
+        "/forgot-password",
+        data={"email": "unknown@example.com"},
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"If an eligible account exists for that email" in response.data
+    assert b"unknown@example.com" not in response.data
+
+
+def test_forgot_password_sends_otp_only_to_verified_users(
+    client, verified_user, monkeypatch
+):
+    import app as app_module
+
+    otp_calls = []
+
+    def fake_send_otp(email, purpose):
+        otp_calls.append((email, purpose))
+
+    monkeypatch.setattr(
+        app_module,
+        "create_and_send_otp",
+        fake_send_otp,
+    )
+
+    response = client.post(
+        "/forgot-password",
+        data={"email": "samuel@example.com"},
+    )
+
+    assert response.status_code == 302
+    assert otp_calls == [("samuel@example.com", "password_reset")]
+
+    with client.session_transaction() as session:
+        assert session["pending_password_reset_email"] == "samuel@example.com"
+
+
+def test_forgot_password_does_not_send_otp_to_unverified_user(client, monkeypatch):
+    import app as app_module
+
+    with app_module.app.app_context():
+        user = User(
+            name="Unverified User",
+            email="unverified@example.com",
+            is_verified=False,
+        )
+        user.set_password("StrongPass123")
+        db.session.add(user)
+        db.session.commit()
+
+    otp_calls = []
+
+    monkeypatch.setattr(
+        app_module,
+        "create_and_send_otp",
+        lambda email, purpose: otp_calls.append((email, purpose)),
+    )
+
+    response = client.post(
+        "/forgot-password",
+        data={"email": "unverified@example.com"},
+    )
+
+    assert response.status_code == 302
+    assert otp_calls == []
+
+    with client.session_transaction() as session:
+        assert "pending_password_reset_email" not in session
+
+
+def test_password_reset_rejects_invalid_otp(client, verified_user, monkeypatch):
+    import app as app_module
+
+    monkeypatch.setattr(
+        app_module,
+        "verify_otp",
+        lambda email, otp, purpose: False,
+    )
+
+    with client.session_transaction() as session:
+        session["pending_password_reset_email"] = "samuel@example.com"
+
+    response = client.post(
+        "/reset-password",
+        data={
+            "otp": "999999",
+            "password": "NewStrongPass123",
+            "confirm_password": "NewStrongPass123",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"The recovery code is invalid, expired, or has been used." in response.data
+
+    with app_module.app.app_context():
+        user = db.session.get(User, verified_user)
+        assert user.check_password("StrongPass123")
+
+
+def test_password_reset_success(client, verified_user, monkeypatch):
+    import app as app_module
+
+    otp_calls = []
+
+    def fake_verify_otp(email, otp, purpose):
+        otp_calls.append((email, otp, purpose))
+        return True
+
+    monkeypatch.setattr(
+        app_module,
+        "verify_otp",
+        fake_verify_otp,
+    )
+
+    with client.session_transaction() as session:
+        session["pending_password_reset_email"] = "samuel@example.com"
+
+    response = client.post(
+        "/reset-password",
+        data={
+            "otp": "123456",
+            "password": "NewStrongPass123",
+            "confirm_password": "NewStrongPass123",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/login")
+    assert otp_calls == [("samuel@example.com", "123456", "password_reset")]
+
+    with client.session_transaction() as session:
+        assert "pending_password_reset_email" not in session
+
+    with app_module.app.app_context():
+        user = db.session.get(User, verified_user)
+        assert user.check_password("NewStrongPass123")
+        assert not user.check_password("StrongPass123")
+
+
+def test_password_reset_invalidates_existing_login_sessions(
+    client, verified_user, monkeypatch
+):
+    import app as app_module
+
+    old_session_client = app_module.app.test_client()
+    reset_client = app_module.app.test_client()
+    new_session_client = app_module.app.test_client()
+
+    # Create an authenticated session before the password reset.
+    with app_module.app.app_context():
+        user = db.session.get(User, verified_user)
+        old_user_id = user.get_id()
+
+    with old_session_client.session_transaction() as session:
+        session["_user_id"] = str(old_user_id)
+        session["_fresh"] = True
+
+    # Confirm the old session works before the reset.
+    g.pop("_login_user", None)
+    response = old_session_client.get("/dashboard")
+    assert response.status_code == 200
+
+    # Simulate a valid password-reset OTP.
+    monkeypatch.setattr(
+        app_module,
+        "verify_otp",
+        lambda email, otp, purpose: True,
+    )
+
+    with reset_client.session_transaction() as session:
+        session["pending_password_reset_email"] = "samuel@example.com"
+
+    response = reset_client.post(
+        "/reset-password",
+        data={
+            "otp": "123456",
+            "password": "NewStrongPass123",
+            "confirm_password": "NewStrongPass123",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/login")
+
+    # The password reset must generate a new signed user ID.
+    with app_module.app.app_context():
+        user = db.session.get(User, verified_user)
+        new_user_id = user.get_id()
+
+    assert old_user_id != new_user_id
+
+    # The old authenticated session must now be rejected.
+    g.pop("_login_user", None)
+    response = old_session_client.get("/dashboard")
+    assert response.status_code == 302
+    assert "/login" in response.location
+
+    # A new session using the updated identity must work.
+    with new_session_client.session_transaction() as session:
+        session["_user_id"] = str(new_user_id)
+        session["_fresh"] = True
+
+    g.pop("_login_user", None)
+    response = new_session_client.get("/dashboard")
+    assert response.status_code == 200

@@ -3,6 +3,9 @@ from datetime import datetime, timezone
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
+import hashlib
+import hmac
+from flask import current_app
 
 # Database connection
 db = SQLAlchemy()
@@ -36,6 +39,22 @@ class User(UserMixin, db.Model):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+    def get_id(self):
+        secret_key = current_app.config["SECRET_KEY"]
+
+        if isinstance(secret_key, str):
+            secret_key = secret_key.encode("utf-8")
+
+        payload = f"{self.id}:{self.password_hash}".encode("utf-8")
+
+        signature = hmac.new(
+            secret_key,
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        return f"{self.id}:{signature}"
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)

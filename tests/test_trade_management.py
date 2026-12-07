@@ -24,9 +24,10 @@ def logged_in_user(client):
         db.session.commit()
 
         user_id = user.id
+        signed_user_id = user.get_id()
 
     with client.session_transaction() as session:
-        session["_user_id"] = str(user_id)
+        session["_user_id"] = str(signed_user_id)
         session["_fresh"] = True
 
     return user_id
