@@ -244,8 +244,8 @@ def register():
             flash("Please complete all fields.", "error")
             return redirect(url_for("register"))
 
-        if len(password) < 8:
-            flash("Password must contain at least 8 characters.", "error")
+        if len(password) < 12:
+            flash("Password must contain at least 12 characters.", "error")
             return redirect(url_for("register"))
 
         if password != confirm_password:
@@ -564,8 +564,8 @@ def reset_password():
             flash("Please enter your recovery code.", "danger")
             return redirect(url_for("reset_password"))
 
-        if len(password) < 8:
-            flash("Your new password must contain at least 8 characters.", "danger")
+        if len(password) < 12:
+            flash("Your new password must contain at least 12 characters.", "danger")
             return redirect(url_for("reset_password"))
 
         if password != confirm_password:
@@ -584,7 +584,15 @@ def reset_password():
             return redirect(url_for("reset_password"))
 
         user.set_password(password)
-        db.session.commit()
+
+        try:
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Password reset failed.")
+            flash("Your password could not be reset. Please try again.", "danger")
+            return redirect(url_for("reset_password"))
 
         session.pop("pending_password_reset_email", None)
 

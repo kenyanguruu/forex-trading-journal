@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from models import db, OTPCode
 from email_service import send_otp_email
+import logging
 
 OTP_EXPIRY_MINUTES = 10
 MAX_OTP_ATTEMPTS = 5
@@ -53,24 +54,35 @@ def create_and_send_otp(email, purpose):
 
     record.set_code(otp)
 
+    record_id = None
+
     try:
         db.session.add(record)
         db.session.commit()
 
+        record_id = record.id
+
         send_otp_email(email, otp, purpose)
 
-    except Exception:
+    except Exception as error:
         db.session.rollback()
 
-        # Invalidate a code if email delivery fails.
-        if "record" in locals() and record.id is not None:
-            record = db.session.get(OTPCode, record.id)
+        # Invalidate the code if email delivery fails.
+        if record_id is not None:
+            try:
+                failed_record = db.session.get(OTPCode, record_id)
 
-            if record:
-                record.is_used = True
-                db.session.commit()
+                if failed_record:
+                    failed_record.is_used = True
+                    db.session.commit()
 
-        raise RuntimeError("Could not send verification code.")
+            except Exception:
+                db.session.rollback()
+                logging.getLogger(__name__).exception(
+                    "Could not invalidate OTP after email delivery failure."
+                )
+
+        raise RuntimeError("Could not send verification code.") from error
 
     return True
 

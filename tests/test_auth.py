@@ -117,7 +117,7 @@ def test_registration_rejects_short_password(client):
     )
 
     assert response.status_code == 200
-    assert b"Password must contain at least 8 characters." in response.data
+    assert b"Password must contain at least 12 characters." in response.data
 
 
 def test_registration_rejects_password_mismatch(client):
@@ -639,6 +639,28 @@ def test_forgot_password_does_not_send_otp_to_unverified_user(client, monkeypatc
 
     with client.session_transaction() as session:
         assert "pending_password_reset_email" not in session
+
+
+def test_password_reset_rejects_short_password(client, verified_user):
+    with client.session_transaction() as session:
+        session["pending_password_reset_email"] = "samuel@example.com"
+
+    response = client.post(
+        "/reset-password",
+        data={
+            "otp": "123456",
+            "password": "ShortPass1",
+            "confirm_password": "ShortPass1",
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert b"Your new password must contain at least 12 characters." in response.data
+
+    with client.application.app_context():
+        user = db.session.get(User, verified_user)
+        assert user.check_password("StrongPass123")
 
 
 def test_password_reset_rejects_invalid_otp(client, verified_user, monkeypatch):
