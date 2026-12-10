@@ -1,11 +1,12 @@
 from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
 
 
 def filter_trades_by_period(trades, period, year=None, month=None, week=None):
-    today = date.today()
+    today = datetime.now(ZoneInfo("Africa/Nairobi")).date()
 
     if year is None:
-        year = today.year
+        year = today.isocalendar().year if period == "weekly" else today.year
 
     selected_trades = []
 

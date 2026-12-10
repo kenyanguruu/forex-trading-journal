@@ -225,3 +225,82 @@ def test_pdf_report_export(client, logged_in_user, sample_trade):
     assert "attachment" in response.headers["Content-Disposition"]
     assert response.data.startswith(b"%PDF")
     assert len(response.data) > 0
+
+
+def test_add_trade_rejects_nan_values(client, logged_in_user, monkeypatch):
+    import app as app_module
+    from storage import load_trades
+
+    monkeypatch.setattr(
+        app_module,
+        "get_historical_conversion_rate",
+        lambda currency, trade_date: 1,
+    )
+
+    trade_date = datetime.now(ZoneInfo("Africa/Nairobi")).date().isoformat()
+
+    response = client.post(
+        "/add-trade",
+        data={
+            "broker": "exness",
+            "account_type": "standard",
+            "broker_entity": "international",
+            "pair": "EURUSD",
+            "direction": "BUY",
+            "entry_price": "nan",
+            "exit_price": "1.10500",
+            "lot_size": "0.01",
+            "risk_percentage": "1",
+            "stop_loss": "1.09500",
+            "take_profit": "1.11000",
+            "trade_date": trade_date,
+            "trade_time": "10:30",
+        },
+        follow_redirects=True,
+    )
+
+    assert b"finite numbers" in response.data
+    assert load_trades(logged_in_user) == []
+
+
+def test_edit_trade_rejects_nan_values(
+    client, logged_in_user, sample_trade, monkeypatch
+):
+    import app as app_module
+    from storage import add_trade, get_trade_by_id
+
+    monkeypatch.setattr(
+        app_module,
+        "get_historical_conversion_rate",
+        lambda currency, trade_date: 1,
+    )
+
+    trade_id = add_trade(sample_trade, logged_in_user)
+
+    trade_date = datetime.now(ZoneInfo("Africa/Nairobi")).date().isoformat()
+
+    response = client.post(
+        f"/edit-trade/{trade_id}",
+        data={
+            "broker": "exness",
+            "account_type": "standard",
+            "broker_entity": "international",
+            "pair": "EURUSD",
+            "direction": "BUY",
+            "entry_price": "1.10000",
+            "exit_price": "nan",
+            "lot_size": "0.01",
+            "risk_percentage": "1",
+            "stop_loss": "1.09500",
+            "take_profit": "1.12000",
+            "trade_date": trade_date,
+            "trade_time": "10:30",
+        },
+        follow_redirects=True,
+    )
+
+    assert b"finite numbers" in response.data
+
+    unchanged_trade = get_trade_by_id(trade_id, logged_in_user)
+    assert unchanged_trade["Exit Price"] == sample_trade["Exit Price"]
+    assert unchanged_trade["Profit/Loss"] == sample_trade["Profit/Loss"]

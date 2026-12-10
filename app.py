@@ -15,6 +15,7 @@ from authlib.integrations.base_client.errors import OAuthError
 from instruments import search_instruments
 from flask import Response
 import csv
+import math
 from flask_login import (
     LoginManager,
     login_user,
@@ -64,7 +65,7 @@ from broker_specs import (
     get_available_instruments_for_entity,
     is_instrument_available_for_entity,
 )
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 
 import os
@@ -907,17 +908,19 @@ def add_trade():
             if direction not in ("BUY", "SELL"):
                 raise ValueError("Invalid trade direction.")
 
-            if (
-                min(
-                    entry_price,
-                    exit_price,
-                    lot_size,
-                    risk_percentage,
-                    stop_loss,
-                    take_profit,
-                )
-                <= 0
-            ):
+            numerical_values = [
+                entry_price,
+                exit_price,
+                lot_size,
+                risk_percentage,
+                stop_loss,
+                take_profit,
+            ]
+
+            if not all(math.isfinite(value) for value in numerical_values):
+                raise ValueError("All numerical values must be finite numbers.")
+
+            if any(value <= 0 for value in numerical_values):
                 raise ValueError("All numerical values must be greater than zero.")
 
             if not 0 < risk_percentage <= 100:
@@ -1123,7 +1126,7 @@ def view_trades():
 @app.route("/reports")
 @login_required
 def trading_reports():
-    today = date.today()
+    today = datetime.now(ZoneInfo("Africa/Nairobi")).date()
     current_iso = today.isocalendar()
 
     period = request.args.get("period", "weekly").lower()
@@ -1293,7 +1296,7 @@ def download_report_pdf():
     if period not in ("weekly", "monthly", "yearly"):
         period = "weekly"
 
-    today = date.today()
+    today = datetime.now(ZoneInfo("Africa/Nairobi")).date()
     current_iso = today.isocalendar()
 
     default_year = current_iso.year if period == "weekly" else today.year
@@ -1630,12 +1633,13 @@ def edit_trade(trade_id):
                 take_profit,
             ]
 
-            if any(value <= 0 for value in numerical_values):
+            if not all(math.isfinite(value) for value in numerical_values):
+                raise ValueError("All numerical values must be finite numbers.")
 
+            if any(value <= 0 for value in numerical_values):
                 raise ValueError("All numerical values must be greater than zero.")
 
             if not 0 < risk_percentage <= 100:
-
                 raise ValueError("Risk percentage must be above 0 and at most 100.")
 
             # --------------------------------------------------
