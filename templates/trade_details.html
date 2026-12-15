@@ -7,9 +7,9 @@ Trade Details | Forex Trading Journal
 
 {% block content %}
 
-<section class="form-section">
+<section class="trade-details-page">
 
-    <div class="page-heading">
+    <div class="trade-details-heading">
         <div>
             <h2>Trade Details</h2>
             <p>Complete information about this trade.</p>
@@ -23,28 +23,28 @@ Trade Details | Forex Trading Journal
 
     <!-- TRADE SUMMARY -->
 
-    <div class="trade-summary">
+    <div class="trade-details-summary">
 
-        <div class="summary-card">
+        <div class="trade-details-card">
             <span>Trading Instrument</span>
             <strong>{{ trade["Pair"] }}</strong>
         </div>
 
-        <div class="summary-card">
+        <div class="trade-details-card">
             <span>Direction</span>
             <strong class="direction {{ trade['Direction']|lower }}">
                 {{ trade["Direction"] }}
             </strong>
         </div>
 
-        <div class="summary-card">
+        <div class="trade-details-card">
             <span>Trade Result</span>
             <strong class="result {{ trade['Results']|lower }}">
                 {{ trade["Results"] }}
             </strong>
         </div>
 
-        <div class="summary-card">
+        <div class="trade-details-card">
             <span>Profit / Loss</span>
             <strong>
                 ${{ "%.2f"|format(trade["Profit/Loss"]|float) }}
@@ -55,23 +55,23 @@ Trade Details | Forex Trading Journal
 
     <!-- BROKER INFORMATION -->
 
-    <div class="trade-filter-section">
+    <div class="trade-details-section">
 
         <h3>Broker Information</h3>
 
-        <div class="trade-summary">
+        <div class="trade-details-grid">
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Broker</span>
                 <strong>{{ trade.get("Broker") or "Not recorded" }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Account Type</span>
                 <strong>{{ trade.get("Account Type") or "Not recorded" }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Broker Entity</span>
                 <strong>{{ trade.get("Broker Entity") or "Not recorded" }}</strong>
             </div>
@@ -82,7 +82,7 @@ Trade Details | Forex Trading Journal
 
     <!-- PRICE INFORMATION -->
 
-    <div class="trade-filter-section">
+    <div class="trade-details-section">
 
         <h3>Trade Price Information</h3>
 
@@ -107,24 +107,24 @@ Trade Details | Forex Trading Journal
 
         {% set price_format = "%." ~ decimals|string ~ "f" %}
 
-        <div class="trade-summary">
+        <div class="trade-details-grid">
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Entry Price</span>
                 <strong>{{ price_format|format(trade["Entry Price"]|float) }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Exit Price</span>
                 <strong>{{ price_format|format(trade["Exit Price"]|float) }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Stop Loss</span>
                 <strong>{{ price_format|format(trade["Stop loss"]|float) }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Take Profit</span>
                 <strong>{{ price_format|format(trade["Take profit"]|float) }}</strong>
             </div>
@@ -135,28 +135,28 @@ Trade Details | Forex Trading Journal
 
     <!-- POSITION INFORMATION -->
 
-    <div class="trade-filter-section">
+    <div class="trade-details-section">
 
         <h3>Position Information</h3>
 
-        <div class="trade-summary">
+        <div class="trade-details-grid">
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Lot Size</span>
                 <strong>{{ "%.3f"|format(trade["Lot Size"]|float) }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Contract Size</span>
                 <strong>{{ trade.get("Contract Size") or "Not recorded" }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Risk Percentage</span>
                 <strong>{{ trade["Risk percentage"] }}%</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Risk-to-Reward</span>
                 <strong>{{ "%.2f"|format(trade["Risk-to-Reward"]|float) }}</strong>
             </div>
@@ -167,20 +167,20 @@ Trade Details | Forex Trading Journal
 
     <!-- FINANCIAL INFORMATION -->
 
-    <div class="trade-filter-section">
+    <div class="trade-details-section">
 
         <h3>Financial Information</h3>
 
-        <div class="trade-summary">
+        <div class="trade-details-grid">
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Quote-to-USD Conversion Rate</span>
                 <strong>
                     {{ trade.get("Quote-to-USD Conversion Rate") or "Not recorded" }}
                 </strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Profit / Loss</span>
                 <strong>
                     ${{ "%.2f"|format(trade["Profit/Loss"]|float) }}
@@ -193,18 +193,18 @@ Trade Details | Forex Trading Journal
 
     <!-- DATE AND TIME -->
 
-    <div class="trade-filter-section">
+    <div class="trade-details-section">
 
         <h3>Trade Date and Time</h3>
 
-        <div class="trade-summary">
+        <div class="trade-details-grid">
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Trade Date</span>
                 <strong>{{ trade["Trade Date"] }}</strong>
             </div>
 
-            <div class="summary-card">
+            <div class="trade-details-card">
                 <span>Trade Time</span>
                 <strong>{{ trade["Trade Time"] }}</strong>
             </div>
@@ -215,7 +215,7 @@ Trade Details | Forex Trading Journal
 
     <!-- ACTIONS -->
 
-    <div class="filter-actions">
+    <div class="trade-details-actions">
 
         <a href="{{ url_for('edit_trade', trade_id=trade['Trade ID']) }}"
            class="edit-button">

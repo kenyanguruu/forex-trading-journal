@@ -7,7 +7,93 @@ Add Trade | Forex Trading Journal
 
 {% block content %}
 
-<section class="form-section">
+<style>
+/* ----------------------------------
+   TRADE FORM VALIDATION FEEDBACK
+---------------------------------- */
+
+.add-trade-section .field-feedback {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 7px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
+.add-trade-section .feedback-valid {
+    color: #22c55e;
+    background: rgba(34, 197, 94, 0.10);
+    border-left: 3px solid #22c55e;
+}
+
+.add-trade-section .feedback-invalid {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.10);
+    border-left: 3px solid #ef4444;
+}
+
+/* Highlight the corresponding input */
+
+.add-trade-section input.input-valid,
+.add-trade-section select.input-valid {
+    border-color: #22c55e !important;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.12);
+}
+
+.add-trade-section input.input-invalid,
+.add-trade-section select.input-invalid {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12);
+}
+
+/* ----------------------------------
+   MOBILE RESPONSIVENESS
+---------------------------------- */
+
+@media (max-width: 600px) {
+
+    .add-trade-section .field-feedback {
+        font-size: 12px;
+        line-height: 1.6;
+        padding: 6px 8px;
+        margin-top: 6px;
+    }
+
+    .add-trade-section input.input-valid,
+    .add-trade-section input.input-invalid,
+    .add-trade-section select.input-valid,
+    .add-trade-section select.input-invalid {
+        box-shadow: none;
+    }
+
+    .add-trade-section .form-group {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .add-trade-section input,
+    .add-trade-section select {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .add-trade-section .instrument-suggestions {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+}
+</style>
+
+
+<section class="form-section add-trade-section">
     <h2>Add New Trade</h2>
 
     <form method="POST"
@@ -234,6 +320,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const feedback = document.createElement("small");
         feedback.className = "field-feedback";
+        feedback.setAttribute("role", valid ? "status" : "alert");
 
         if (valid) {
             input.classList.add("input-valid");

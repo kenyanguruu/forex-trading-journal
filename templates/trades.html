@@ -171,11 +171,9 @@ My Trades | Forex Trading Journal
 
                     <td>{{ trade["Trade Date"] }}</td>
 
-                    <td>{{ trade.get("Broker") or "â€”" }}</td>
-
-                    <td>{{ trade.get("Account Type") or "â€”" }}</td>
-
-                    <td>{{ trade.get("Broker Entity") or "â€”" }}</td>
+                    <td>{{ trade.get("Broker") or "—" }}</td>
+                    <td>{{ trade.get("Account Type") or "—" }}</td>
+                    <td>{{ trade.get("Broker Entity") or "—" }}</td>
 
                     <td>{{ trade["Pair"] }}</td>
 

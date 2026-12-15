@@ -25,17 +25,72 @@
                 </div>
             </div>
 
-                        
             <nav class="main-navigation">
 
-                <a href="{{ url_for('home') }}">Home</a>
+                <a href="{{ url_for('home') }}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round"
+                         aria-hidden="true">
+                        <path d="m3 10 9-7 9 7"></path>
+                        <path d="M5 9v12h14V9"></path>
+                        <path d="M9 21v-7h6v7"></path>
+                    </svg>
+                    <span>Home</span>
+                </a>
 
                 {% if current_user.is_authenticated %}
 
-                    <a href="{{ url_for('dashboard') }}">Dashboard</a>
-                    <a href="{{ url_for('view_trades') }}">My Trades</a>
-                    <a href="{{ url_for('trading_reports') }}">Reports</a>
-                    <a href="{{ url_for('add_trade') }}">Add Trade</a>
+                    <a href="{{ url_for('dashboard') }}">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round"
+                             aria-hidden="true">
+                            <rect x="3" y="3" width="8" height="8" rx="1"></rect>
+                            <rect x="13" y="3" width="8" height="5" rx="1"></rect>
+                            <rect x="13" y="10" width="8" height="11" rx="1"></rect>
+                            <rect x="3" y="13" width="8" height="8" rx="1"></rect>
+                        </svg>
+                        <span>Dashboard</span>
+                    </a>
+
+                    <a href="{{ url_for('view_trades') }}">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round"
+                             aria-hidden="true">
+                            <path d="M8 6h13"></path>
+                            <path d="M8 12h13"></path>
+                            <path d="M8 18h13"></path>
+                            <path d="M3 6h.01"></path>
+                            <path d="M3 12h.01"></path>
+                            <path d="M3 18h.01"></path>
+                        </svg>
+                        <span>My Trades</span>
+                    </a>
+
+                    <a href="{{ url_for('trading_reports') }}">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round"
+                             aria-hidden="true">
+                            <path d="M3 3v18h18"></path>
+                            <path d="m18 9-5 5-4-4-4 4"></path>
+                        </svg>
+                        <span>Reports</span>
+                    </a>
+
+                    <a href="{{ url_for('add_trade') }}">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2"
+                             stroke-linecap="round" stroke-linejoin="round"
+                             aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 8v8"></path>
+                            <path d="M8 12h8"></path>
+                        </svg>
+                        <span>Add Trade</span>
+                    </a>
 
                 {% endif %}
 
@@ -46,15 +101,23 @@
                         {% if current_user.is_authenticated %}
 
                             <form method="POST"
-                                action="{{ url_for('logout') }}"
-                                class="nav-logout-form">
+                                  action="{{ url_for('logout') }}"
+                                  class="nav-logout-form">
 
                                 <input type="hidden"
-                                    name="csrf_token"
-                                    value="{{ csrf_token() }}">
+                                       name="csrf_token"
+                                       value="{{ csrf_token() }}">
 
                                 <button type="submit" class="nav-auth-button">
-                                    Logout
+                                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2"
+                                         stroke-linecap="round" stroke-linejoin="round"
+                                         aria-hidden="true">
+                                        <path d="M10 17l5-5-5-5"></path>
+                                        <path d="M15 12H3"></path>
+                                        <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"></path>
+                                    </svg>
+                                    <span>Logout</span>
                                 </button>
 
                             </form>
@@ -62,11 +125,28 @@
                         {% else %}
 
                             <a href="{{ url_for('login') }}" class="nav-auth-button">
-                                Login
+                                <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                                    <path d="M10 17l5-5-5-5"></path>
+                                    <path d="M15 12H3"></path>
+                                </svg>
+                                <span>Login</span>
                             </a>
 
                             <a href="{{ url_for('register') }}" class="nav-auth-button">
-                                Create Account
+                                <svg class="nav-icon" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2"
+                                     stroke-linecap="round" stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <circle cx="9" cy="8" r="4"></circle>
+                                    <path d="M3 21v-2a6 6 0 0 1 12 0v2"></path>
+                                    <path d="M19 8v6"></path>
+                                    <path d="M16 11h6"></path>
+                                </svg>
+                                <span>Create Account</span>
                             </a>
 
                         {% endif %}
@@ -87,13 +167,11 @@
 
             </nav>
 
-
         </div>
     </header>
 
     <main class="main-content">
 
-        <!-- Flask messages: JavaScript will convert these into notifications -->
         <div id="flash-messages"
              class="flash-messages"
              aria-live="polite"
@@ -128,7 +206,6 @@
         <span>Track your trades. Improve your performance.</span>
     </footer>
 
-    <!-- Global notification container -->
     <div id="notification-container"
          class="notification-container"
          aria-live="polite"
