@@ -11,20 +11,18 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
     }
 
-    // Map Flask message categories to notification types.
     function normalizeType(type) {
         const category = (type || "info").toLowerCase();
 
-        if (["success"].includes(category)) return "success";
+        if (category === "success") return "success";
 
         if (["error", "danger"].includes(category)) return "error";
 
-        if (["warning"].includes(category)) return "warning";
+        if (category === "warning") return "warning";
 
         return "info";
     }
 
-    // Display a notification.
     function showNotification(type, message, duration = 5000) {
 
         if (!message) return;
@@ -32,13 +30,17 @@ document.addEventListener("DOMContentLoaded", function () {
         const notificationType = normalizeType(type);
 
         const notification = document.createElement("div");
-        notification.className = `notification notification-${notificationType}`;
+        notification.className =
+            `notification notification-${notificationType}`;
 
-        notification.setAttribute("role", "status");
+        notification.setAttribute(
+            "role",
+            notificationType === "error" ? "alert" : "status"
+        );
 
         const icons = {
-            success: "✓",
-            error: "✕",
+            success: "\u2713",
+            error: "\u2715",
             warning: "!",
             info: "i"
         };
@@ -69,8 +71,11 @@ document.addEventListener("DOMContentLoaded", function () {
         const closeButton = document.createElement("button");
         closeButton.className = "notification-close";
         closeButton.type = "button";
-        closeButton.textContent = "×";
-        closeButton.setAttribute("aria-label", "Close notification");
+        closeButton.textContent = "\u00D7";
+        closeButton.setAttribute(
+            "aria-label",
+            "Close notification"
+        );
 
         const progress = document.createElement("div");
         progress.className = "notification-progress";
@@ -82,14 +87,49 @@ document.addEventListener("DOMContentLoaded", function () {
 
         notificationContainer.appendChild(notification);
 
-        // Animate notification entrance.
         requestAnimationFrame(function () {
             notification.classList.add("show");
         });
 
-        let timeout;
+        let timeout = null;
+        let remainingTime = duration;
+        let startTime = null;
+        let removed = false;
+
+        function startCountdown() {
+
+            if (duration <= 0 || removed) return;
+
+            startTime = Date.now();
+
+            progress.style.animationDuration =
+                `${remainingTime}ms`;
+
+            progress.style.animationPlayState = "running";
+
+            timeout = setTimeout(
+                removeNotification,
+                remainingTime
+            );
+        }
+
+        function pauseCountdown() {
+
+            if (timeout === null || removed) return;
+
+            clearTimeout(timeout);
+            timeout = null;
+
+            remainingTime -= Date.now() - startTime;
+
+            progress.style.animationPlayState = "paused";
+        }
 
         function removeNotification() {
+
+            if (removed) return;
+
+            removed = true;
             clearTimeout(timeout);
 
             notification.classList.remove("show");
@@ -100,34 +140,43 @@ document.addEventListener("DOMContentLoaded", function () {
             }, 300);
         }
 
-        closeButton.addEventListener("click", removeNotification);
+        closeButton.addEventListener(
+            "click",
+            removeNotification
+        );
 
         if (duration > 0) {
-            progress.style.animationDuration = `${duration}ms`;
-
-            timeout = setTimeout(removeNotification, duration);
+            startCountdown();
         } else {
             progress.style.display = "none";
         }
 
-        // Pause the countdown while the user hovers.
-        notification.addEventListener("mouseenter", function () {
-            clearTimeout(timeout);
-            progress.style.animationPlayState = "paused";
-        });
+        notification.addEventListener(
+            "mouseenter",
+            pauseCountdown
+        );
 
-        notification.addEventListener("mouseleave", function () {
-            if (duration > 0) {
-                progress.style.animationPlayState = "running";
-                timeout = setTimeout(removeNotification, 2000);
+        notification.addEventListener(
+            "mouseleave",
+            function () {
+
+                if (duration > 0 && !removed) {
+
+                    if (remainingTime <= 0) {
+                        removeNotification();
+                    } else {
+                        startCountdown();
+                    }
+
+                }
+
             }
-        });
+        );
     }
 
-    // Make notifications available to other JavaScript files.
     window.showNotification = showNotification;
 
-    // Convert Flask flash messages into JavaScript notifications.
+    // Convert Flask flash messages into notifications.
     if (flashContainer) {
 
         const flashMessages = flashContainer.querySelectorAll(

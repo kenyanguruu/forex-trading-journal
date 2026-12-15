@@ -1,4 +1,4 @@
-```html
+
 {% extends "base.html" %}
 
 {% block title %}
@@ -431,6 +431,7 @@ Dashboard | Forex Trading Journal
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
+
 (() => {
     "use strict";
 
@@ -445,170 +446,377 @@ Dashboard | Forex Trading Journal
 
     const styles = getComputedStyle(document.documentElement);
 
-    const textColor =
-        styles.getPropertyValue("--text-primary").trim() || "#f5f5f7";
+    const getColor = (variable, fallback) =>
+        styles.getPropertyValue(variable).trim() || fallback;
 
-    const mutedColor =
-        styles.getPropertyValue("--text-muted").trim() || "#999999";
+    const textColor = getColor("--text-primary", "#f5f5f7");
+    const mutedColor = getColor("--text-muted", "#999999");
+    const borderColor = getColor("--border-color", "#333333");
+    const surfaceColor = getColor("--surface", "#16161d");
 
-    const borderColor =
-        styles.getPropertyValue("--border-color").trim() || "#333333";
+    const positiveColor = "#16a34a";
+    const negativeColor = "#dc2626";
+    const neutralColor = "#d97706";
+    const brandColor = "#4f8cff";
 
+    const currency = value =>
+        "$" + Number(value).toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    Chart.defaults.font.family =
+        "Inter, ui-sans-serif, system-ui, sans-serif";
+
+    Chart.defaults.font.size = 12;
     Chart.defaults.color = mutedColor;
-    Chart.defaults.font.family = "Arial, sans-serif";
 
+    Chart.defaults.animation.duration = 900;
+
+    // SHARED CHART SETTINGS
     const commonOptions = {
         responsive: true,
         maintainAspectRatio: false,
 
+        interaction: {
+            intersect: false,
+            mode: "index"
+        },
+
         plugins: {
             legend: {
                 labels: {
-                    color: textColor
+                    color: textColor,
+                    usePointStyle: true,
+                    pointStyle: "circle",
+                    padding: 20,
+                    boxWidth: 8,
+                    boxHeight: 8
                 }
+            },
+
+            tooltip: {
+                backgroundColor: surfaceColor,
+                titleColor: textColor,
+                bodyColor: textColor,
+                borderColor: borderColor,
+                borderWidth: 1,
+                padding: 12,
+                cornerRadius: 9,
+                displayColors: true
             }
         }
     };
 
     // EQUITY CURVE
-    new Chart(document.getElementById("equityChart"), {
-        type: "line",
+    const equityCanvas = document.getElementById("equityChart");
 
-        data: {
-            labels: equityLabels,
+    if (equityCanvas) {
+        new Chart(equityCanvas, {
+            type: "line",
 
-            datasets: [{
-                label: "Cumulative P/L ($)",
-                data: equityValues,
+            data: {
+                labels: equityLabels,
 
-                borderColor: "#4f8cff",
-                backgroundColor: "rgba(79, 140, 255, 0.15)",
+                datasets: [{
+                    label: "Cumulative P/L",
 
-                fill: true,
-                tension: 0.3,
+                    data: equityValues,
 
-                pointRadius: 4,
-                pointHoverRadius: 6
-            }]
-        },
+                    borderColor: brandColor,
 
-        options: {
-            ...commonOptions,
+                    backgroundColor: context => {
+                        const chart = context.chart;
+                        const area = chart.chartArea;
 
-            scales: {
-                x: {
-                    ticks: {
-                        color: mutedColor,
-                        maxTicksLimit: 7
+                        if (!area) {
+                            return "rgba(79, 140, 255, 0.12)";
+                        }
+
+                        const gradient = chart.ctx.createLinearGradient(
+                            0,
+                            area.top,
+                            0,
+                            area.bottom
+                        );
+
+                        gradient.addColorStop(0, "rgba(79, 140, 255, 0.30)");
+                        gradient.addColorStop(1, "rgba(79, 140, 255, 0.01)");
+
+                        return gradient;
                     },
 
-                    grid: {
-                        color: borderColor
+                    fill: true,
+                    tension: 0.4,
+
+                    borderWidth: 3,
+
+                    pointRadius: 0,
+                    pointHoverRadius: 6,
+                    pointHoverBackgroundColor: brandColor,
+                    pointHoverBorderColor: surfaceColor,
+                    pointHoverBorderWidth: 3
+                }]
+            },
+
+            options: {
+                ...commonOptions,
+
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+
+                        border: {
+                            display: false
+                        },
+
+                        ticks: {
+                            color: mutedColor,
+                            maxTicksLimit: 7,
+                            maxRotation: 0
+                        }
+                    },
+
+                    y: {
+                        grid: {
+                            color: borderColor,
+                            drawTicks: false
+                        },
+
+                        border: {
+                            display: false
+                        },
+
+                        ticks: {
+                            color: mutedColor,
+                            padding: 10,
+
+                            callback: value => currency(value)
+                        }
                     }
                 },
 
-                y: {
-                    ticks: {
-                        color: mutedColor,
-                        callback: value => "$" + value
+                plugins: {
+                    ...commonOptions.plugins,
+
+                    tooltip: {
+                        ...commonOptions.plugins.tooltip,
+
+                        callbacks: {
+                            label: context =>
+                                "Profit / Loss: " + currency(context.parsed.y)
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // TOTAL TRADES DISPLAYED INSIDE THE DOUGHNUT
+    const doughnutCenterPlugin = {
+        id: "doughnutCenter",
+
+        afterDraw(chart) {
+            const { ctx, chartArea } = chart;
+
+            if (!chartArea) return;
+
+            const total = resultValues.reduce(
+                (sum, value) => sum + Number(value || 0),
+                0
+            );
+
+            const centerX = (chartArea.left + chartArea.right) / 2;
+            const centerY = (chartArea.top + chartArea.bottom) / 2;
+
+            ctx.save();
+
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.fillStyle = textColor;
+            ctx.font = "700 25px Inter, sans-serif";
+            ctx.fillText(total.toLocaleString(), centerX, centerY - 8);
+
+            ctx.fillStyle = mutedColor;
+            ctx.font = "500 10px Inter, sans-serif";
+            ctx.fillText("TOTAL TRADES", centerX, centerY + 17);
+
+            ctx.restore();
+        }
+    };
+
+    // TRADE DISTRIBUTION
+    const resultCanvas = document.getElementById("resultChart");
+
+    if (resultCanvas) {
+        new Chart(resultCanvas, {
+            type: "doughnut",
+
+            plugins: [doughnutCenterPlugin],
+
+            data: {
+                labels: resultLabels,
+
+                datasets: [{
+                    data: resultValues,
+
+                    backgroundColor: [
+                        positiveColor,
+                        negativeColor,
+                        neutralColor
+                    ],
+
+                    borderColor: surfaceColor,
+                    borderWidth: 4,
+
+                    hoverOffset: 10,
+                    spacing: 3
+                }]
+            },
+
+            options: {
+                ...commonOptions,
+
+                cutout: "72%",
+
+                layout: {
+                    padding: 12
+                },
+
+                plugins: {
+                    ...commonOptions.plugins,
+
+                    legend: {
+                        position: "bottom",
+
+                        labels: {
+                            color: textColor,
+                            usePointStyle: true,
+                            pointStyle: "circle",
+                            padding: 18,
+                            boxWidth: 8
+                        }
                     },
 
-                    grid: {
-                        color: borderColor
+                    tooltip: {
+                        ...commonOptions.plugins.tooltip,
+
+                        callbacks: {
+                            label: context => {
+                                const total = context.dataset.data.reduce(
+                                    (sum, value) => sum + Number(value || 0),
+                                    0
+                                );
+
+                                const percentage = total
+                                    ? (context.parsed / total * 100).toFixed(1)
+                                    : "0.0";
+
+                                return `${context.label}: ${context.parsed} (${percentage}%)`;
+                            }
+                        }
                     }
                 }
             }
-        }
-    });
-
-    // WIN / LOSS DISTRIBUTION
-    new Chart(document.getElementById("resultChart"), {
-        type: "doughnut",
-
-        data: {
-            labels: resultLabels,
-
-            datasets: [{
-                data: resultValues,
-
-                backgroundColor: [
-                    "#16a34a",
-                    "#dc2626",
-                    "#d97706"
-                ],
-
-                borderWidth: 0,
-                hoverOffset: 8
-            }]
-        },
-
-        options: {
-            ...commonOptions,
-
-            cutout: "65%",
-
-            plugins: {
-                legend: {
-                    position: "bottom",
-
-                    labels: {
-                        color: textColor,
-                        padding: 18
-                    }
-                }
-            }
-        }
-    });
+        });
+    }
 
     // MONTHLY PROFIT / LOSS
-    new Chart(document.getElementById("monthlyChart"), {
-        type: "bar",
+    const monthlyCanvas = document.getElementById("monthlyChart");
 
-        data: {
-            labels: monthlyLabels,
+    if (monthlyCanvas) {
+        new Chart(monthlyCanvas, {
+            type: "bar",
 
-            datasets: [{
-                label: "Net P/L ($)",
-                data: monthlyValues,
+            data: {
+                labels: monthlyLabels,
 
-                backgroundColor: monthlyValues.map(
-                    value => value >= 0 ? "#16a34a" : "#dc2626"
-                ),
+                datasets: [{
+                    label: "Net P/L",
 
-                borderRadius: 6
-            }]
-        },
+                    data: monthlyValues,
 
-        options: {
-            ...commonOptions,
+                    backgroundColor: context => {
+                        const value = context.raw;
 
-            scales: {
-                x: {
-                    ticks: {
-                        color: mutedColor
+                        return value >= 0
+                            ? "rgba(22, 163, 74, 0.82)"
+                            : "rgba(220, 38, 38, 0.82)";
                     },
 
-                    grid: {
-                        display: false
+                    hoverBackgroundColor: context =>
+                        Number(context.raw) >= 0
+                            ? positiveColor
+                            : negativeColor,
+
+                    borderRadius: 7,
+                    borderSkipped: false,
+
+                    maxBarThickness: 38,
+                    categoryPercentage: 0.72,
+                    barPercentage: 0.85
+                }]
+            },
+
+            options: {
+                ...commonOptions,
+
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+
+                        border: {
+                            display: false
+                        },
+
+                        ticks: {
+                            color: mutedColor,
+                            maxRotation: 0
+                        }
+                    },
+
+                    y: {
+                        grid: {
+                            color: borderColor,
+                            drawTicks: false
+                        },
+
+                        border: {
+                            display: false
+                        },
+
+                        ticks: {
+                            color: mutedColor,
+                            padding: 10,
+
+                            callback: value => currency(value)
+                        }
                     }
                 },
 
-                y: {
-                    ticks: {
-                        color: mutedColor,
-                        callback: value => "$" + value
-                    },
+                plugins: {
+                    ...commonOptions.plugins,
 
-                    grid: {
-                        color: borderColor
+                    tooltip: {
+                        ...commonOptions.plugins.tooltip,
+
+                        callbacks: {
+                            label: context =>
+                                "Net P/L: " + currency(context.parsed.y)
+                        }
                     }
                 }
             }
-        }
-    });
+        });
+    }
 
 })();
+
 </script>
 
 {% endblock %}
-```
