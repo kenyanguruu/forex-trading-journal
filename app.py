@@ -45,6 +45,7 @@ from reportlab.platypus import (
 )
 from storage import (
     add_trade as save_trade,
+    add_trades as save_trades,
     load_trades,
     get_trade_by_id,
     update_trade as save_updated_trade,
@@ -860,8 +861,30 @@ def add_trade():
             pair = request.form.get("pair", "").strip().upper()
             direction = request.form.get("direction", "").strip().upper()
 
+            # Get the number of positions.
+            position_count = int(request.form.get("position_count", "1"))
+
+            if not 1 <= position_count <= 4:
+                raise ValueError("You can record between 1 and 4 positions.")
+
+            # Get all exit prices.
+            exit_prices_raw = request.form.getlist("exit_prices")
+
+            # Backward compatibility with the previous single-trade form.
+            if not exit_prices_raw:
+                legacy_exit_price = request.form.get("exit_price", "").strip()
+
+                if legacy_exit_price:
+                    exit_prices_raw = [legacy_exit_price]
+
+            if len(exit_prices_raw) != position_count:
+                raise ValueError(
+                    f"Please provide an exit price for all {position_count} positions."
+                )
+
+            exit_prices = [float(value.strip()) for value in exit_prices_raw]
+
             entry_price = float(request.form.get("entry_price", ""))
-            exit_price = float(request.form.get("exit_price", ""))
             lot_size = float(request.form.get("lot_size", ""))
             risk_percentage = float(request.form.get("risk_percentage", ""))
             stop_loss = float(request.form.get("stop_loss", ""))
@@ -916,13 +939,14 @@ def add_trade():
             if direction not in ("BUY", "SELL"):
                 raise ValueError("Invalid trade direction.")
 
+            # Validate all numerical values, including every exit price.
             numerical_values = [
                 entry_price,
-                exit_price,
                 lot_size,
                 risk_percentage,
                 stop_loss,
                 take_profit,
+                *exit_prices,
             ]
 
             if not all(math.isfinite(value) for value in numerical_values):
@@ -939,6 +963,7 @@ def add_trade():
 
             # Validate the date and time formats.
             parsed_trade_date = datetime.strptime(trade_date, "%Y-%m-%d").date()
+
             datetime.strptime(trade_time, "%H:%M")
 
             # Prevent future trade dates using Nairobi local time.
@@ -946,6 +971,7 @@ def add_trade():
 
             if parsed_trade_date > today:
                 raise ValueError("Future trade dates are not allowed.")
+
             conversion_rate = get_historical_conversion_rate(
                 spec["quote_currency"],
                 trade_date,
@@ -962,43 +988,58 @@ def add_trade():
                     "USD-quoted instruments must use a conversion rate of 1."
                 )
 
-            profit = calculate_profit_loss(
-                entry_price,
-                exit_price,
-                lot_size,
-                contract_size,
-                direction,
-                conversion_rate,
-            )
-
-            result = check_trade_result(profit)
             rrr = calculate_rrr(entry_price, stop_loss, take_profit, direction)
 
-            trade = {
-                "Broker": broker_id,
-                "Account Type": account_type_id,
-                "Broker Entity": entity_id,
-                "Pair": pair,
-                "Direction": direction,
-                "Entry Price": entry_price,
-                "Exit Price": exit_price,
-                "Lot Size": lot_size,
-                "Contract Size": contract_size,
-                "Price Decimals": price_decimals,
-                "Quote-to-USD Conversion Rate": conversion_rate,
-                "Risk percentage": risk_percentage,
-                "Results": result,
-                "Stop loss": stop_loss,
-                "Take profit": take_profit,
-                "Profit/Loss": round(profit, 2),
-                "Risk-to-Reward": rrr,
-                "Trade Date": trade_date,
-                "Trade Time": trade_time,
-            }
+            # Build one separate trade record for every exit price.
+            trades = []
 
-            save_trade(trade, current_user.id)
+            for exit_price in exit_prices:
+                profit = calculate_profit_loss(
+                    entry_price,
+                    exit_price,
+                    lot_size,
+                    contract_size,
+                    direction,
+                    conversion_rate,
+                )
 
-            flash("Trade saved successfully!", "success")
+                result = check_trade_result(profit)
+
+                trade = {
+                    "Broker": broker_id,
+                    "Account Type": account_type_id,
+                    "Broker Entity": entity_id,
+                    "Pair": pair,
+                    "Direction": direction,
+                    "Entry Price": entry_price,
+                    "Exit Price": exit_price,
+                    "Lot Size": lot_size,
+                    "Contract Size": contract_size,
+                    "Price Decimals": price_decimals,
+                    "Quote-to-USD Conversion Rate": conversion_rate,
+                    "Risk percentage": risk_percentage,
+                    "Results": result,
+                    "Stop loss": stop_loss,
+                    "Take profit": take_profit,
+                    "Profit/Loss": round(profit, 2),
+                    "Risk-to-Reward": rrr,
+                    "Trade Date": trade_date,
+                    "Trade Time": trade_time,
+                }
+
+                trades.append(trade)
+
+            # Save every position in one database transaction.
+            save_trades(trades, current_user.id)
+
+            if position_count == 1:
+                flash("Trade saved successfully!", "success")
+            else:
+                flash(
+                    f"{position_count} positions saved successfully!",
+                    "success",
+                )
+
             return redirect(url_for("add_trade"))
 
         except ValueError as error:
@@ -1006,7 +1047,10 @@ def add_trade():
 
         except Exception:
             app.logger.exception("Failed to save trade.")
-            flash("An unexpected error occurred while saving the trade.", "error")
+            flash(
+                "An unexpected error occurred while saving the trade.",
+                "error",
+            )
 
     # Only display brokers that have registered account types.
     supported_brokers = [

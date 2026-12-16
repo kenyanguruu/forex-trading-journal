@@ -189,10 +189,22 @@ Add Trade | Forex Trading Journal
         </div>
 
         <div class="form-group">
-            <label for="exit_price">Exit Price</label>
-            <input type="text" inputmode="decimal"
-                   id="exit_price" name="exit_price"
-                   autocomplete="off" required>
+            <label for="position_count">Number of Positions</label>
+            <select id="position_count" name="position_count" required>
+                <option value="1" selected>1 Position</option>
+                <option value="2">2 Positions</option>
+                <option value="3">3 Positions</option>
+                <option value="4">4 Positions</option>
+            </select>
+        </div>
+
+        <div id="exit-prices-container">
+            <div class="form-group">
+                <label for="exit_price_1">Exit Price — Position 1</label>
+                <input type="text" inputmode="decimal"
+                       id="exit_price_1" name="exit_prices"
+                       autocomplete="off" required>
+            </div>
         </div>
 
         <div class="form-group">
@@ -235,10 +247,10 @@ Add Trade | Forex Trading Journal
         <div class="form-group">
             <label for="trade_date">Trade Date</label>
             <input type="date"
-                id="trade_date"
-                name="trade_date"
-                max="{{ today }}"
-                required>
+                   id="trade_date"
+                   name="trade_date"
+                   max="{{ today }}"
+                   required>
         </div>
 
         <div class="form-group">
@@ -250,6 +262,7 @@ Add Trade | Forex Trading Journal
 
     </form>
 </section>
+
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
@@ -268,9 +281,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const contractDisplay = document.getElementById("contract_size_display");
     const minimumLotDisplay = document.getElementById("minimum_lot_display");
 
+    // Trade direction and price fields.
     const directionInput = document.getElementById("direction");
     const entryInput = document.getElementById("entry_price");
-    const exitInput = document.getElementById("exit_price");
+
+    // Multiple-position fields.
+    const positionCountInput = document.getElementById("position_count");
+    const exitPricesContainer = document.getElementById("exit-prices-container");
+
     const lotInput = document.getElementById("lot_size");
     const riskInput = document.getElementById("risk_percentage");
     const stopLossInput = document.getElementById("stop_loss");
@@ -279,12 +297,27 @@ document.addEventListener("DOMContentLoaded", function () {
     const tradeDate = document.getElementById("trade_date");
     const tradeTime = document.getElementById("trade_time");
 
-    const priceInputs = [
-        entryInput,
-        exitInput,
-        stopLossInput,
-        takeProfitInput
-    ];
+
+    // Get all generated exit-price inputs.
+    function getExitPriceInputs() {
+        return Array.from(
+            exitPricesContainer.querySelectorAll('input[name="exit_prices"]')
+        );
+    }
+
+
+    // Get all price inputs.
+    function getPriceInputs() {
+        return [
+            entryInput,
+            ...getExitPriceInputs(),
+            stopLossInput,
+            takeProfitInput
+        ];
+    }
+
+
+    let priceInputs = getPriceInputs();
 
     let searchTimeout = null;
     let searchRequestNumber = 0;
@@ -431,6 +464,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (input === riskInput) {
             const value = Number(input.value);
+
             const valid =
                 input.value.trim() !== "" &&
                 Number.isFinite(value) &&
@@ -457,35 +491,35 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (input === tradeDate) {
 
-        if (!input.value) {
+            if (!input.value) {
+                showFeedback(
+                    input,
+                    "Please select the trade date.",
+                    false
+                );
+                return false;
+            }
+
+            const selectedDate = input.value;
+            const today = new Date();
+
+            const localToday =
+                today.getFullYear() + "-" +
+                String(today.getMonth() + 1).padStart(2, "0") + "-" +
+                String(today.getDate()).padStart(2, "0");
+
+            const valid = selectedDate <= localToday;
+
             showFeedback(
                 input,
-                "Please select the trade date.",
-                false
+                valid
+                    ? "Valid trade date."
+                    : "Future trade dates are not allowed.",
+                valid
             );
-            return false;
+
+            return valid;
         }
-
-        const selectedDate = input.value;
-        const today = new Date();
-
-        const localToday =
-            today.getFullYear() + "-" +
-            String(today.getMonth() + 1).padStart(2, "0") + "-" +
-            String(today.getDate()).padStart(2, "0");
-
-        const valid = selectedDate <= localToday;
-
-        showFeedback(
-            input,
-            valid
-                ? "Valid trade date."
-                : "Future trade dates are not allowed.",
-            valid
-        );
-
-        return valid;
-    }
 
         if (input === tradeTime) {
             return requiredValidation(input, "Select the trade time.");
@@ -493,38 +527,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         return true;
     }
-
-
-    // Attach live validation to form fields.
-    const fieldsToValidate = [
-        broker, accountType, entity, searchInput, directionInput,
-        entryInput, exitInput, lotInput, riskInput,
-        stopLossInput, takeProfitInput, conversionInput,
-        tradeDate, tradeTime
-    ];
-
-    fieldsToValidate.forEach(function (input) {
-
-        input.addEventListener("blur", function () {
-            validateField(input);
-        });
-
-        input.addEventListener("change", function () {
-            if (input.value.trim() !== "") {
-                validateField(input);
-            } else {
-                clearFeedback(input);
-            }
-        });
-
-        input.addEventListener("input", function () {
-            if (input.classList.contains("input-invalid") ||
-                input.classList.contains("input-valid")) {
-                validateField(input);
-            }
-        });
-
-    });
 
 
     // Price formatting based on instrument precision.
@@ -540,11 +542,144 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    priceInputs.forEach(function (input) {
-        input.addEventListener("blur", function () {
-            formatPrice(input);
+
+    // Attach price formatting to all current price inputs.
+    function attachPriceFormatting() {
+        priceInputs = getPriceInputs();
+
+        priceInputs.forEach(function (input) {
+            input.addEventListener("blur", function () {
+                formatPrice(input);
+            });
         });
-    });
+    }
+
+
+    // Attach live validation to form fields.
+    let fieldsToValidate = [];
+
+    function getFieldsToValidate() {
+        return [
+            broker,
+            accountType,
+            entity,
+            searchInput,
+            directionInput,
+            entryInput,
+            ...getExitPriceInputs(),
+            lotInput,
+            riskInput,
+            stopLossInput,
+            takeProfitInput,
+            conversionInput,
+            tradeDate,
+            tradeTime
+        ];
+    }
+
+
+    function attachFieldValidation() {
+        fieldsToValidate = getFieldsToValidate();
+
+        fieldsToValidate.forEach(function (input) {
+
+            input.addEventListener("blur", function () {
+                validateField(input);
+            });
+
+            input.addEventListener("change", function () {
+                if (input.value.trim() !== "") {
+                    validateField(input);
+                } else {
+                    clearFeedback(input);
+                }
+            });
+
+            input.addEventListener("input", function () {
+                if (
+                    input.classList.contains("input-invalid") ||
+                    input.classList.contains("input-valid")
+                ) {
+                    validateField(input);
+                }
+            });
+
+        });
+    }
+
+
+    // Generate exit-price inputs for the selected number of positions.
+    function renderExitPriceInputs() {
+
+        const count = Number(positionCountInput.value);
+
+        exitPricesContainer.innerHTML = "";
+
+        for (let i = 1; i <= count; i++) {
+
+            const group = document.createElement("div");
+            group.className = "form-group";
+
+            const label = document.createElement("label");
+            label.htmlFor = `exit_price_${i}`;
+            label.textContent = `Exit Price — Position ${i}`;
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.inputMode = "decimal";
+            input.id = `exit_price_${i}`;
+            input.name = "exit_prices";
+            input.autocomplete = "off";
+            input.required = true;
+
+            group.appendChild(label);
+            group.appendChild(input);
+
+            exitPricesContainer.appendChild(group);
+        }
+
+        // Update the current price inputs.
+        priceInputs = getPriceInputs();
+
+        // Attach formatting to the newly generated inputs.
+        attachPriceFormatting();
+
+        // Attach live validation to the newly generated exit inputs.
+        getExitPriceInputs().forEach(function (input) {
+
+            input.addEventListener("blur", function () {
+                validateField(input);
+            });
+
+            input.addEventListener("change", function () {
+                if (input.value.trim() !== "") {
+                    validateField(input);
+                } else {
+                    clearFeedback(input);
+                }
+            });
+
+            input.addEventListener("input", function () {
+                if (
+                    input.classList.contains("input-invalid") ||
+                    input.classList.contains("input-valid")
+                ) {
+                    validateField(input);
+                }
+            });
+
+        });
+
+    }
+
+
+    // Re-render exit inputs whenever the position count changes.
+    positionCountInput.addEventListener("change", renderExitPriceInputs);
+
+
+    // Attach initial validation and formatting.
+    attachFieldValidation();
+    attachPriceFormatting();
 
 
     // Clear only instrument-related information.
@@ -595,6 +730,7 @@ document.addEventListener("DOMContentLoaded", function () {
         accountType.appendChild(loadingOption);
 
         try {
+
             const response = await fetch(
                 `/api/account-types/${encodeURIComponent(broker.value)}`
             );
@@ -622,9 +758,12 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
         } catch (error) {
+
             console.error(error);
+
             accountType.innerHTML = "";
             accountType.add(new Option("Failed to load account types", ""));
+
             notify("error", "Unable to load account types.");
 
         } finally {
@@ -646,6 +785,7 @@ document.addEventListener("DOMContentLoaded", function () {
         entity.appendChild(loadingOption);
 
         try {
+
             const response = await fetch(
                 `/api/broker-entities/${encodeURIComponent(broker.value)}`
             );
@@ -668,9 +808,12 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
         } catch (error) {
+
             console.error(error);
+
             entity.innerHTML = "";
             entity.add(new Option("Failed to load entities", ""));
+
             notify("error", "Unable to load broker entities.");
 
         } finally {
@@ -712,6 +855,7 @@ document.addEventListener("DOMContentLoaded", function () {
         searchTimeout = setTimeout(async function () {
 
             try {
+
                 const params = new URLSearchParams({
                     q: query,
                     broker_id: broker.value,
@@ -771,7 +915,9 @@ document.addEventListener("DOMContentLoaded", function () {
                             priceDecimals < 0 ||
                             priceDecimals > 10
                         ) {
+
                             clearInstrumentSelection();
+
                             searchInput.value = "";
                             suggestions.innerHTML = "";
 
@@ -812,6 +958,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     });
 
                     suggestions.appendChild(option);
+
                 });
 
             } catch (error) {
@@ -835,88 +982,90 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // Validate BUY and SELL stop-loss / take-profit rules.
-function validateTradeDirection() {
+    function validateTradeDirection() {
 
-    const direction = directionInput.value;
+        const direction = directionInput.value;
 
-    const entry = Number(entryInput.value);
-    const stopLoss = Number(stopLossInput.value);
-    const takeProfit = Number(takeProfitInput.value);
+        const entry = Number(entryInput.value);
+        const stopLoss = Number(stopLossInput.value);
+        const takeProfit = Number(takeProfitInput.value);
 
-    // Do not check direction rules until all three prices are valid.
-    const pricesValid = [
-        entryInput,
-        stopLossInput,
-        takeProfitInput
-    ].every(function (input) {
+        // Do not check direction rules until all three prices are valid.
+        const pricesValid = [
+            entryInput,
+            stopLossInput,
+            takeProfitInput
+        ].every(function (input) {
 
-        return (
-            input.value.trim() !== "" &&
-            Number.isFinite(Number(input.value)) &&
-            Number(input.value) > 0
+            return (
+                input.value.trim() !== "" &&
+                Number.isFinite(Number(input.value)) &&
+                Number(input.value) > 0
+            );
+
+        });
+
+        if (!direction || !pricesValid) {
+            return true;
+        }
+
+        let stopValid = false;
+        let targetValid = false;
+
+        if (direction === "BUY") {
+
+            stopValid = stopLoss < entry;
+            targetValid = takeProfit > entry;
+
+        } else if (direction === "SELL") {
+
+            stopValid = stopLoss > entry;
+            targetValid = takeProfit < entry;
+
+        }
+
+        // Display Stop Loss feedback independently.
+        showFeedback(
+            stopLossInput,
+            stopValid
+                ? "Valid Stop Loss."
+                : direction === "BUY"
+                    ? "Invalid: BUY Stop Loss must be below Entry Price."
+                    : "Invalid: SELL Stop Loss must be above Entry Price.",
+            stopValid
         );
 
+        // Display Take Profit feedback independently.
+        showFeedback(
+            takeProfitInput,
+            targetValid
+                ? "Valid Take Profit."
+                : direction === "BUY"
+                    ? "Invalid: BUY Take Profit must be above Entry Price."
+                    : "Invalid: SELL Take Profit must be below Entry Price.",
+            targetValid
+        );
+
+        return stopValid && targetValid;
+    }
+
+
+    // Recheck direction rules when relevant values change.
+    directionInput.addEventListener("change", function () {
+        validateTradeDirection();
     });
 
-    if (!direction || !pricesValid) {
-        return true;
-    }
-
-    let stopValid = false;
-    let targetValid = false;
-
-    if (direction === "BUY") {
-
-        stopValid = stopLoss < entry;
-        targetValid = takeProfit > entry;
-
-    } else if (direction === "SELL") {
-
-        stopValid = stopLoss > entry;
-        targetValid = takeProfit < entry;
-
-    }
-
-    // Display Stop Loss feedback independently.
-    showFeedback(
-        stopLossInput,
-        stopValid
-            ? "Valid Stop Loss."
-            : direction === "BUY"
-                ? "Invalid: BUY Stop Loss must be below Entry Price."
-                : "Invalid: SELL Stop Loss must be above Entry Price.",
-        stopValid
-    );
-
-    // Display Take Profit feedback independently.
-    showFeedback(
-        takeProfitInput,
-        targetValid
-            ? "Valid Take Profit."
-            : direction === "BUY"
-                ? "Invalid: BUY Take Profit must be above Entry Price."
-                : "Invalid: SELL Take Profit must be below Entry Price.",
-        targetValid
-    );
-
-    return stopValid && targetValid;
-}
-
-
-// Recheck direction rules when relevant values change.
-directionInput.addEventListener("change", function () {
-    validateTradeDirection();
-});
-
-entryInput.addEventListener("change", validateTradeDirection);
-stopLossInput.addEventListener("change", validateTradeDirection);
-takeProfitInput.addEventListener("change", validateTradeDirection);
+    entryInput.addEventListener("change", validateTradeDirection);
+    stopLossInput.addEventListener("change", validateTradeDirection);
+    takeProfitInput.addEventListener("change", validateTradeDirection);
 
 
     // Final validation before saving.
     form.addEventListener("submit", function (event) {
 
         let isValid = true;
+
+        fieldsToValidate = getFieldsToValidate();
 
         fieldsToValidate.forEach(function (input) {
             if (!validateField(input)) {
@@ -929,15 +1078,19 @@ takeProfitInput.addEventListener("change", validateTradeDirection);
         }
 
         if (!pairInput.value || !selectedSpec) {
+
             isValid = false;
+
             showFeedback(
                 searchInput,
                 "Please search and select an available instrument.",
                 false
             );
+
         }
 
         if (!isValid) {
+
             event.preventDefault();
 
             const firstInvalid = form.querySelector(".input-invalid");
@@ -955,7 +1108,7 @@ takeProfitInput.addEventListener("change", validateTradeDirection);
         }
 
         // Submit prices using the selected instrument's precision.
-        priceInputs.forEach(formatPrice);
+        getPriceInputs().forEach(formatPrice);
 
     });
 
