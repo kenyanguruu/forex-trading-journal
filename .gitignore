@@ -21,3 +21,7 @@ instance/
 # Python environment
 .env.*
 !.env.example
+# Local MT5 connector secrets and runtime files
+/mt5_connector/.env
+/mt5_connector/*.log
+/mt5_connector/__pycache__/

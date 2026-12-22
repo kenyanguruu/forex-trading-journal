@@ -1,0 +1,386 @@
+
+{% extends "base.html" %}
+
+{% block title %}MT5 Accounts - Forex Trading Journal{% endblock %}
+
+{% block content %}
+<section class="form-section">
+    <h2>MetaTrader 5 Accounts</h2>
+    <p>Register and manage the MT5 accounts you want to use with your journal.</p>
+
+    <div class="alert">
+        Generate a connector token for your registered account and configure
+        the Windows MT5 connector to synchronize your completed trades.
+    </div>
+
+    <form id="mt5-account-form" novalidate>
+        <input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label for="broker">Broker</label>
+            <input type="text" id="broker" maxlength="100"
+                   placeholder="e.g. Exness" required>
+        </div>
+
+        <div class="form-group">
+            <label for="account-login">MT5 Account Login</label>
+            <input type="text" id="account-login" maxlength="50"
+                   placeholder="Your MT5 account number" required>
+        </div>
+
+        <div class="form-group">
+            <label for="server">MT5 Server</label>
+            <input type="text" id="server" maxlength="150"
+                   placeholder="e.g. Exness-MT5Real" required>
+        </div>
+
+        <div class="form-group">
+            <label for="account-name">Account Name (Optional)</label>
+            <input type="text" id="account-name" maxlength="100"
+                   placeholder="e.g. Main Trading Account">
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Register MT5 Account
+        </button>
+    </form>
+
+    <hr>
+
+    <h3>Registered Accounts</h3>
+    <div id="mt5-account-message" role="status" aria-live="polite"></div>
+    <div id="mt5-accounts-list">
+        Loading accounts...
+    </div>
+
+    <p>
+        <a href="{{ url_for('add_trade') }}">Back to entry methods</a>
+    </p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+    const form = document.getElementById("mt5-account-form");
+    const list = document.getElementById("mt5-accounts-list");
+    const message = document.getElementById("mt5-account-message");
+
+    const csrfToken = document.getElementById("csrf-token").value;
+
+    const apiUrl = "{{ url_for('trading_accounts.list_trading_accounts') }}";
+
+    function showMessage(text, isError = false) {
+        message.textContent = text;
+        message.style.color = isError
+            ? "var(--danger-color, #dc3545)"
+            : "inherit";
+    }
+
+    async function request(url, options = {}) {
+
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                "X-CSRFToken": csrfToken,
+                ...(options.headers || {})
+            }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Request failed.");
+        }
+
+        return data;
+    }
+
+    function displayConnectorToken(card, token) {
+
+        const previousPanel = card.querySelector(".connector-token-panel");
+
+        if (previousPanel) {
+            previousPanel.remove();
+        }
+
+        const panel = document.createElement("div");
+        panel.className = "alert connector-token-panel";
+
+        const heading = document.createElement("h4");
+        heading.textContent = "Your Connector Token";
+
+        const instructions = document.createElement("p");
+        instructions.textContent =
+            "Copy this token now and save it in mt5_connector/.env. " +
+            "It will not be displayed again after leaving or refreshing this page.";
+
+        const tokenField = document.createElement("input");
+        tokenField.type = "text";
+        tokenField.readOnly = true;
+        tokenField.value = token;
+        tokenField.autocomplete = "off";
+        tokenField.spellcheck = false;
+        tokenField.setAttribute("aria-label", "MT5 connector token");
+
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.className = "btn btn-primary";
+        copyButton.textContent = "Copy Token";
+
+        copyButton.addEventListener("click", async () => {
+
+            try {
+                await navigator.clipboard.writeText(token);
+                showMessage("Connector token copied. Save it securely.");
+
+            } catch (error) {
+                tokenField.focus();
+                tokenField.select();
+
+                showMessage(
+                    "Automatic copying failed. Select and copy the token manually.",
+                    true
+                );
+            }
+        });
+
+        const warning = document.createElement("p");
+        warning.textContent =
+            "Keep this token private. Anyone who obtains it may send data " +
+            "to your registered trading account.";
+
+        panel.append(
+            heading,
+            instructions,
+            tokenField,
+            copyButton,
+            warning
+        );
+
+        card.appendChild(panel);
+    }
+
+    function renderAccounts(accounts) {
+
+        list.replaceChildren();
+
+        if (!accounts.length) {
+            list.textContent = "No MT5 accounts registered yet.";
+            return;
+        }
+
+        accounts.forEach(account => {
+
+            const card = document.createElement("div");
+            card.className = "mt5-account-card";
+
+            const title = document.createElement("h4");
+            title.textContent = account.account_name || account.broker;
+
+            const details = document.createElement("p");
+            details.textContent =
+                `${account.broker} | Login: ${account.account_login} | Server: ${account.server}`;
+
+            const status = document.createElement("p");
+            status.textContent = `Status: ${account.connection_status}`;
+
+            // Generate or replace the account's connector token.
+            const tokenButton = document.createElement("button");
+            tokenButton.type = "button";
+            tokenButton.className = "btn btn-primary";
+            tokenButton.textContent = "Generate Connector Token";
+
+            tokenButton.addEventListener("click", async () => {
+
+                const confirmed = confirm(
+                    "Generate a connector token for this account? " +
+                    "Any previously generated token will immediately stop working."
+                );
+
+                if (!confirmed) return;
+
+                tokenButton.disabled = true;
+
+                try {
+
+                    const result = await request(
+                        `${apiUrl}/${account.id}/connector-token`,
+                        { method: "POST" }
+                    );
+
+                    displayConnectorToken(card, result.token);
+
+                    showMessage(
+                        "Connector token generated. Copy and save it securely."
+                    );
+
+                } catch (error) {
+
+                    showMessage(error.message, true);
+
+                } finally {
+
+                    tokenButton.disabled = false;
+                }
+            });
+
+            // Revoke the account's connector token.
+            const revokeButton = document.createElement("button");
+            revokeButton.type = "button";
+            revokeButton.className = "mt5-disconnect-button";
+            revokeButton.textContent = "Revoke Connector Token";
+
+            revokeButton.addEventListener("click", async () => {
+
+                if (!confirm(
+                    "Revoke this account's connector token? " +
+                    "The Windows connector will no longer be able to authenticate."
+                )) {
+                    return;
+                }
+
+                try {
+
+                    const result = await request(
+                        `${apiUrl}/${account.id}/connector-token/revoke`,
+                        { method: "POST" }
+                    );
+
+                    showMessage(result.message);
+                    await loadAccounts();
+
+                } catch (error) {
+
+                    showMessage(error.message, true);
+                }
+            });
+
+            // Remove the registered account.
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "mt5-remove-button";
+            removeButton.textContent = "Remove Account";
+
+            removeButton.addEventListener("click", async () => {
+
+                if (!confirm(
+                    "Permanently remove this registered account?"
+                )) {
+                    return;
+                }
+
+                try {
+
+                    const result = await request(
+                        `${apiUrl}/${account.id}`,
+                        { method: "DELETE" }
+                    );
+
+                    showMessage(result.message);
+                    await loadAccounts();
+
+                } catch (error) {
+
+                    showMessage(error.message, true);
+                }
+            });
+
+            card.append(
+                title,
+                details,
+                status,
+                tokenButton,
+                revokeButton
+            );
+
+            // Disconnect an active account.
+            if (account.connection_status !== "disconnected") {
+
+                const disconnectButton = document.createElement("button");
+
+                disconnectButton.type = "button";
+                disconnectButton.className = "mt5-disconnect-button";
+                disconnectButton.textContent = "Disconnect";
+
+                disconnectButton.addEventListener("click", async () => {
+
+                    try {
+
+                        const result = await request(
+                            `${apiUrl}/${account.id}/disconnect`,
+                            { method: "POST" }
+                        );
+
+                        showMessage(result.message);
+                        await loadAccounts();
+
+                    } catch (error) {
+
+                        showMessage(error.message, true);
+                    }
+                });
+
+                card.appendChild(disconnectButton);
+            }
+
+            card.appendChild(removeButton);
+            list.appendChild(card);
+        });
+    }
+
+    async function loadAccounts() {
+
+        try {
+
+            const data = await request(apiUrl);
+
+            renderAccounts(data.accounts);
+
+        } catch (error) {
+
+            list.textContent = "Unable to load MT5 accounts.";
+            showMessage(error.message, true);
+        }
+    }
+
+    // Register a new MT5 account.
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        const account = {
+            broker: document.getElementById("broker").value.trim(),
+            account_login: document.getElementById("account-login").value.trim(),
+            server: document.getElementById("server").value.trim(),
+            account_name: document.getElementById("account-name").value.trim()
+        };
+
+        try {
+
+            const result = await request(apiUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(account)
+            });
+
+            showMessage(result.message);
+
+            form.reset();
+
+            await loadAccounts();
+
+        } catch (error) {
+
+            showMessage(error.message, true);
+        }
+    });
+
+    // Load registered accounts when the page opens.
+    loadAccounts();
+});
+</script>
+{% endblock %}

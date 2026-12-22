@@ -206,7 +206,11 @@ My Trades | Forex Trading Journal
                     </td>
 
                     <td>
-                        {{ "%.2f"|format(trade["Risk-to-Reward"]|float) }}
+                        {% if trade.get("Risk-to-Reward") not in (none, "") %}
+                            {{ "%.2f"|format(trade.get("Risk-to-Reward")|float) }}
+                        {% else %}
+                            N/A
+                        {% endif %}
                     </td>
 
                     <td class="trade-actions">

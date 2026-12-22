@@ -16,6 +16,7 @@ from instruments import search_instruments
 from flask import Response
 import csv
 import math
+
 from flask_login import (
     LoginManager,
     login_user,
@@ -24,7 +25,8 @@ from flask_login import (
     current_user,
 )
 from urllib.parse import urlsplit
-from models import db, User, Trade
+from models import db, User, Trade, TradingAccount, MT5ConnectorToken
+from trading_accounts import trading_accounts_bp
 from otp_service import create_and_send_otp, verify_otp
 from ecb_rates import get_historical_conversion_rate
 import io
@@ -127,6 +129,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 
 db.init_app(app)
+app.register_blueprint(trading_accounts_bp)
 
 
 # LOGIN CONFIGURATION
@@ -852,6 +855,9 @@ def api_broker_entities(broker_id):
 @login_required
 def add_trade():
 
+    if request.method == "GET" and request.args.get("mode") != "manual":
+        return render_template("add_trade_choice.html")
+
     if request.method == "POST":
         try:
             broker_id = request.form.get("broker", "").strip().lower()
@@ -1051,6 +1057,9 @@ def add_trade():
                 "An unexpected error occurred while saving the trade.",
                 "error",
             )
+        # Show the entry-method selection unless manual entry was requested.
+    if request.args.get("mode") != "manual":
+        return render_template("add_trade_choice.html")
 
     # Only display brokers that have registered account types.
     supported_brokers = [
@@ -1079,6 +1088,12 @@ def add_trade():
         entities=entities,
         today=today,
     )
+
+
+@app.route("/mt5-accounts")
+@login_required
+def mt5_accounts():
+    return render_template("mt5_accounts.html")
 
 
 @app.route("/trades")
@@ -1585,6 +1600,12 @@ def edit_trade(trade_id):
     if trade is None:
         flash("Trade not found.", "error")
         return redirect(url_for("view_trades"))
+    if trade.get("Import Source") == "MT5":
+        flash(
+            "MT5-imported trades cannot be edited manually.",
+            "error",
+        )
+        return redirect(url_for("trade_details", trade_id=trade_id))
 
     # --------------------------------------------------
     # UPDATE TRADE
@@ -1838,8 +1859,21 @@ def edit_trade(trade_id):
 @app.route("/delete-trade/<trade_id>", methods=["POST"])
 @login_required
 def delete_trade_route(trade_id):
-    if remove_trade(trade_id, current_user.id):
+
+    trade = get_trade_by_id(trade_id, current_user.id)
+
+    if trade is None:
+        flash("Trade not found.", "error")
+
+    elif trade.get("Import Source") == "MT5":
+        flash(
+            "MT5-imported trades cannot be deleted manually.",
+            "error",
+        )
+
+    elif remove_trade(trade_id, current_user.id):
         flash("Trade deleted successfully.", "success")
+
     else:
         flash("Trade not found.", "error")
 

@@ -1,0 +1,31 @@
+
+{% extends "base.html" %}
+
+{% block title %}Choose Trade Entry - Forex Trading Journal{% endblock %}
+
+{% block content %}
+<section class="form-section">
+    <h2>Add New Trade</h2>
+    <p>Choose how you want to enter your trades.</p>
+
+    <div class="entry-methods">
+        <div class="entry-method">
+            <h3>Manual Entry</h3>
+            <p>Enter your trade details yourself using the existing trade form.</p>
+            <a href="{{ url_for('add_trade', mode='manual') }}"
+               class="btn btn-primary">
+                Manual Entry
+            </a>
+        </div>
+
+        <div class="entry-method">
+            <h3>Automatic Entry</h3>
+            <p>Register and manage your MetaTrader 5 trading accounts.</p>
+            <a href="{{ url_for('mt5_accounts') }}"
+               class="btn btn-primary">
+                Connect MT5
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

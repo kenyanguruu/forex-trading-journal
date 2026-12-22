@@ -333,7 +333,13 @@ Trading Reports | Forex Trading Journal
                             <td>
                                 ${{ "%.2f"|format(trade["Profit/Loss"]|float) }}
                             </td>
-                            <td>{{ trade["Risk-to-Reward"] }}R</td>
+                            <td>
+                                {% if trade.get("Risk-to-Reward") not in (none, "") %}
+                                    {{ "%.2f"|format(trade.get("Risk-to-Reward")|float) }}R
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
                             <td>
                                 <a
                                     href="{{ url_for('trade_details', trade_id=trade['Trade ID']) }}"

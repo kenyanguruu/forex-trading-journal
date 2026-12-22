@@ -92,7 +92,7 @@ Trade Details | Forex Trading Journal
         {% set decimals = 5 %}
 
         {% if base_symbol == "XAUUSD" %}
-            {% set decimals = 2 %}
+            {% set decimals = 3 %}
         {% elif base_symbol == "XAGUSD" %}
             {% set decimals = 3 %}
         {% elif base_symbol.endswith("JPY") %}
@@ -121,12 +121,20 @@ Trade Details | Forex Trading Journal
 
             <div class="trade-details-card">
                 <span>Stop Loss</span>
-                <strong>{{ price_format|format(trade["Stop loss"]|float) }}</strong>
+                <strong>{% if trade.get("Stop loss") not in (none, "") %}
+                            {{ price_format|format(trade.get("Stop loss")|float) }}
+                        {% else %}
+                            N/A
+                        {% endif %}</strong>
             </div>
 
             <div class="trade-details-card">
                 <span>Take Profit</span>
-                <strong>{{ price_format|format(trade["Take profit"]|float) }}</strong>
+                <strong>{% if trade.get("Take profit") not in (none, "") %}
+                            {{ price_format|format(trade.get("Take profit")|float) }}
+                        {% else %}
+                            N/A
+                        {% endif %}</strong>
             </div>
 
         </div>
@@ -153,12 +161,20 @@ Trade Details | Forex Trading Journal
 
             <div class="trade-details-card">
                 <span>Risk Percentage</span>
-                <strong>{{ trade["Risk percentage"] }}%</strong>
+                <strong>{% if trade.get("Risk percentage") not in (none, "") %}
+                            {{ trade.get("Risk percentage") }}%
+                        {% else %}
+                            N/A
+                        {% endif %}</strong>
             </div>
 
             <div class="trade-details-card">
                 <span>Risk-to-Reward</span>
-                <strong>{{ "%.2f"|format(trade["Risk-to-Reward"]|float) }}</strong>
+                <strong>{% if trade.get("Risk-to-Reward") not in (none, "") %}
+                            {{ "%.2f"|format(trade.get("Risk-to-Reward")|float) }}
+                        {% else %}
+                            N/A
+                        {% endif %}</strong>
             </div>
 
         </div>
@@ -217,10 +233,12 @@ Trade Details | Forex Trading Journal
 
     <div class="trade-details-actions">
 
-        <a href="{{ url_for('edit_trade', trade_id=trade['Trade ID']) }}"
-           class="edit-button">
-            Edit Trade
-        </a>
+        {% if trade.get("Import Source") != "MT5" %}
+            <a href="{{ url_for('edit_trade', trade_id=trade['Trade ID']) }}"
+            class="edit-button">
+                Edit Trade
+            </a>
+        {% endif %}
 
         <a href="{{ url_for('view_trades') }}"
            class="secondary-button">
