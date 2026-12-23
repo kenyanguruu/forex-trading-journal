@@ -131,6 +131,9 @@ app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 db.init_app(app)
 app.register_blueprint(trading_accounts_bp)
 
+# Allow the token-authenticated MT5 connector to bypass browser CSRF.
+csrf.exempt(app.view_functions["trading_accounts.import_mt5_positions"])
+
 
 # LOGIN CONFIGURATION
 login_manager = LoginManager()
